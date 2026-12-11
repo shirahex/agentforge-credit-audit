@@ -11,12 +11,21 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { getSamples, startAudit } from '../lib/api'
 import { useAudits, useHealth, useTheme } from '../lib/hooks'
+import { ToastProvider, useToast } from '../lib/toast'
 import { auditStatus } from '../lib/status'
 import { pct } from '../lib/format'
 import { Kbd, StatusPill, buttonClass } from './ui'
 import { Logo } from './Logo'
-import type { AuditSummary } from '../types'
+import type { AuditSummary, Sample } from '../types'
+
+export interface Action {
+  id: string
+  label: string
+  hint: string
+  run: () => void
+}
 
 interface NavItem {
   to: string
@@ -49,7 +58,7 @@ function SideLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
 }
 
 /** Ctrl+K: jump to a page or to any audit by applicant. */
-function Palette({ open, onClose, audits }: { open: boolean; onClose: () => void; audits: AuditSummary[] }) {
+function Palette({ open, onClose, audits, actions }: { open: boolean; onClose: () => void; audits: AuditSummary[]; actions: Action[] }) {
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [index, setIndex] = useState(0)
@@ -78,15 +87,16 @@ function Palette({ open, onClose, audits }: { open: boolean; onClose: () => void
       hint: `${auditStatus(a).label}${a.default_probability !== null ? `, risk ${pct(a.default_probability)}` : ''}`,
       to: `/app/audit/${a.run_id}`,
     }))
-    const all = [...pages, ...files]
+    const all: { id: string; label: string; hint: string; to?: string; run?: () => void }[] = [...actions, ...pages, ...files]
     const s = q.trim().toLowerCase()
     return (s ? all.filter((i) => `${i.label} ${i.hint}`.toLowerCase().includes(s)) : all).slice(0, 9)
-  }, [q, audits])
+  }, [q, audits, actions])
 
   if (!open) return null
-  const go = (to: string) => {
+  const go = (i: { to?: string; run?: () => void }) => {
     onClose()
-    navigate(to)
+    if (i.run) i.run()
+    else if (i.to) navigate(i.to)
   }
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-night/40 px-4 pt-[14vh] backdrop-blur-[2px]" onMouseDown={onClose}>
@@ -109,9 +119,9 @@ function Palette({ open, onClose, audits }: { open: boolean; onClose: () => void
               if (e.key === 'Escape') onClose()
               if (e.key === 'ArrowDown') setIndex((i) => Math.min(items.length - 1, i + 1))
               if (e.key === 'ArrowUp') setIndex((i) => Math.max(0, i - 1))
-              if (e.key === 'Enter' && items[index]) go(items[index].to)
+              if (e.key === 'Enter' && items[index]) go(items[index])
             }}
-            placeholder="Search an applicant or a page"
+            placeholder="Search an applicant, a page or an action"
             className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
           />
           <Kbd>Esc</Kbd>
@@ -122,7 +132,7 @@ function Palette({ open, onClose, audits }: { open: boolean; onClose: () => void
             <li key={i.id}>
               <button
                 onMouseEnter={() => setIndex(k)}
-                onClick={() => go(i.to)}
+                onClick={() => go(i)}
                 className={`flex w-full items-center justify-between gap-3 rounded-control px-3 py-2 text-left text-[14px] ${
                   k === index ? 'bg-accent-wash text-ink' : 'text-soft'
                 }`}
@@ -138,24 +148,123 @@ function Palette({ open, onClose, audits }: { open: boolean; onClose: () => void
   )
 }
 
+const SHORTCUTS: [string, string][] = [
+  ['Ctrl K', 'Search applicants, pages and actions'],
+  ['N', 'New audit'],
+  ['D', 'Dashboard'],
+  ['A', 'All audits'],
+  ['R', 'Review inbox'],
+  ['T', 'Light or dark mode'],
+  ['?', 'This list'],
+]
+
+function Shortcuts({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-night/40 px-4 backdrop-blur-[2px]" onMouseDown={onClose}>
+      <div role="dialog" aria-label="Keyboard shortcuts" className="settle w-full max-w-sm rounded-panel border border-hairline bg-surface p-5 shadow-lift" onMouseDown={(e) => e.stopPropagation()}>
+        <h2 className="text-[15px] font-semibold">Keyboard shortcuts</h2>
+        <ul className="mt-3 divide-y divide-hairline">
+          {SHORTCUTS.map(([k, v]) => (
+            <li key={k} className="flex items-center justify-between py-2 text-[13.5px]">
+              <span className="text-soft">{v}</span>
+              <Kbd>{k}</Kbd>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+/** Notifies when an audit finishes or waits for a reviewer, wherever the user is in the console. */
+function useAuditNotifications(audits: AuditSummary[] | null) {
+  const toast = useToast()
+  const seen = useRef<Map<string, string> | null>(null)
+  useEffect(() => {
+    if (!audits) return
+    const now = new Map(audits.map((a) => [a.run_id, auditStatus(a).key]))
+    if (seen.current) {
+      for (const a of audits) {
+        const before = seen.current.get(a.run_id)
+        const after = now.get(a.run_id)
+        if (before !== 'running' || after === 'running') continue
+        const to = `/app/audit/${a.run_id}`
+        if (after === 'review') toast({ tone: 'caution', title: `${a.applicant_id} needs a reviewer`, body: 'The agents escalated the file.', to })
+        else if (after === 'approved') toast({ tone: 'positive', title: `${a.applicant_id} approved`, body: 'Audit closed by the agents.', to })
+        else if (after === 'refused')
+          toast({
+            tone: 'negative',
+            title: `${a.applicant_id} refused`,
+            body: a.paths > 0 ? `${a.paths} verified way${a.paths > 1 ? 's' : ''} to approval found.` : 'No verified way to approval.',
+            to,
+          })
+        else if (after === 'error') toast({ tone: 'negative', title: `${a.applicant_id}: the audit stopped on an error`, to })
+      }
+    }
+    seen.current = now
+  }, [audits, toast])
+}
+
 export function Shell() {
+  return (
+    <ToastProvider>
+      <Console />
+    </ToastProvider>
+  )
+}
+
+function Console() {
   const [theme, toggleTheme] = useTheme()
   const { health, down } = useHealth()
   const { audits } = useAudits()
   const [palette, setPalette] = useState(false)
+  const [help, setHelp] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [samples, setSamples] = useState<Sample[]>([])
   const location = useLocation()
+  const navigate = useNavigate()
+  const toast = useToast()
+  useAuditNotifications(audits)
+
+  useEffect(() => {
+    getSamples().then(setSamples).catch(() => {})
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPalette((p) => !p)
+        return
       }
+      const el = e.target as HTMLElement
+      if (e.ctrlKey || e.metaKey || e.altKey || el.closest('input, textarea, select, [contenteditable="true"]')) return
+      const go: Record<string, string> = { n: '/app/new', d: '/app', a: '/app/audits', r: '/app/review' }
+      if (go[e.key.toLowerCase()]) navigate(go[e.key.toLowerCase()])
+      else if (e.key.toLowerCase() === 't') toggleTheme()
+      else if (e.key === '?') setHelp((h) => !h)
+      else if (e.key === 'Escape') setHelp(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [navigate, toggleTheme])
+
+  const actions: Action[] = useMemo(
+    () => [
+      ...samples.map((s) => ({
+        id: `run-${s.tag}`,
+        label: `Run: ${s.title}`,
+        hint: s.application.applicant_id,
+        run: () =>
+          startAudit(s.application)
+            .then((id) => navigate(`/app/audit/${id}`))
+            .catch(() => toast({ tone: 'negative', title: 'The audit could not start', body: 'The API refused or did not answer.' })),
+      })),
+      { id: 'theme', label: theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode', hint: 'T', run: toggleTheme },
+      { id: 'keys', label: 'Keyboard shortcuts', hint: '?', run: () => setHelp(true) },
+    ],
+    [samples, theme, toggleTheme, navigate, toast],
+  )
   useEffect(() => setMenu(false), [location.pathname])
 
   const waiting = audits?.filter((a) => a.status === 'awaiting_review').length ?? 0
@@ -243,10 +352,13 @@ export function Shell() {
           </p>
         )}
         <main className="mx-auto max-w-[1240px] px-4 pb-20 pt-8 sm:px-6">
-          <Outlet />
+          <div key={location.pathname} className="settle">
+            <Outlet />
+          </div>
         </main>
       </div>
-      <Palette open={palette} onClose={() => setPalette(false)} audits={audits ?? []} />
+      <Palette open={palette} onClose={() => setPalette(false)} audits={audits ?? []} actions={actions} />
+      {help && <Shortcuts onClose={() => setHelp(false)} />}
     </div>
   )
 }

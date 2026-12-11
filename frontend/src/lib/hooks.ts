@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getHealth, listAudits } from './api'
 import type { AuditSummary, Health } from '../types'
 
@@ -19,7 +19,8 @@ export function useTheme(): [string, () => void] {
       /* storage unavailable: the choice lasts for this visit */
     }
   }, [theme])
-  return [theme, () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))]
+  const toggle = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), [])
+  return [theme, toggle]
 }
 
 export function useHealth(): { health: Health | null; down: boolean } {

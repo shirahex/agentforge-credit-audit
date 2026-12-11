@@ -13,13 +13,17 @@ export function WhatIf({
   schema,
   base,
   paths,
+  initial,
 }: {
   application: LoanApplication
   schema: Schema
   base: ScoreResult
   paths: Counterfactual[]
+  initial?: Counterfactual
 }) {
-  const [file, setFile] = useState<LoanApplication>(application)
+  const [file, setFile] = useState<LoanApplication>(() =>
+    initial ? { ...application, ...Object.fromEntries(initial.changes.map((c) => [c.feature, c.to_value])) } : application,
+  )
   const [score, setScore] = useState<ScoreResult>(base)
   const [busy, setBusy] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)

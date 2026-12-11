@@ -1,4 +1,5 @@
-import { ArrowRight, Loader2 } from 'lucide-react'
+import { ArrowRight, Layers, Loader2 } from 'lucide-react'
+import { useToast } from '../lib/toast'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, PageHeader, buttonClass } from '../components/ui'
@@ -109,6 +110,8 @@ function Preview({ score, loading }: { score: ScoreResult | null; loading: boole
 
 export function NewAudit() {
   const navigate = useNavigate()
+  const toast = useToast()
+  const [batch, setBatch] = useState(false)
   const [schema, setSchema] = useState<Schema | null>(null)
   const [samples, setSamples] = useState<Sample[]>([])
   const [tag, setTag] = useState<string | null>(null)
@@ -155,6 +158,24 @@ export function NewAudit() {
     return out
   }, [schema])
 
+  /** Starts the six sample files one after another, a little apart to spare the model's rate limit. */
+  async function runAll() {
+    setBatch(true)
+    let started = 0
+    for (const s of samples) {
+      try {
+        await startAudit(s.application)
+        started += 1
+        if (started === 1) navigate('/app/audits')
+      } catch {
+        toast({ tone: 'negative', title: `${s.application.applicant_id} was not started`, body: 'The API refused it, perhaps the demo limit per hour.' })
+      }
+      await new Promise((r) => setTimeout(r, 1500))
+    }
+    if (started) toast({ tone: 'info', title: `${started} audits started`, body: 'A notification appears as each one closes.' })
+    setBatch(false)
+  }
+
   async function run(e?: React.FormEvent) {
     e?.preventDefault()
     if (!form) return
@@ -176,6 +197,12 @@ export function NewAudit() {
       />
       {error && <p className="mb-6 rounded-control bg-negative/10 px-4 py-3 text-[13.5px] text-negative">{error}</p>}
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold">Sample files</h2>
+        <button onClick={runAll} disabled={batch || samples.length === 0} className={buttonClass('secondary', 'sm')}>
+          {batch ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />} Run all six
+        </button>
+      </div>
       <section aria-label="Sample files" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {samples.map((s) => {
           const on = s.tag === tag

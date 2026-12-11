@@ -1,10 +1,12 @@
-import { ChevronRight, Download, FileText, ListTree } from 'lucide-react'
+import { ChevronRight, Download, FileText, FlaskConical, ListTree, ScanSearch } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { FactorBars } from '../components/FactorBars'
+import { ApplicantFile } from '../components/ApplicantFile'
 import { Pipeline } from '../components/Pipeline'
 import { RiskRuler } from '../components/RiskRuler'
+import { Timeline } from '../components/Timeline'
 import { Trail } from '../components/Trail'
+import { Waterfall } from '../components/Waterfall'
 import { WhatIf } from '../components/WhatIf'
 import { Card, CardHeader, Pill, StatusPill, Tabs, buttonClass } from '../components/ui'
 import { getAudit, getSchema, letterUrl, reportUrl, sendReview, streamEvents, traceUrl } from '../lib/api'
@@ -12,7 +14,7 @@ import { clock, dm, pct, pipelineView } from '../lib/format'
 import { auditStatus } from '../lib/status'
 import type { AgentEvent, AuditDecision, AuditRecord, Counterfactual, Decision, FairnessVerdict, Review, Schema } from '../types'
 
-type Tab = 'overview' | 'recourse' | 'whatif' | 'fairness' | 'documents'
+type Tab = 'overview' | 'file' | 'recourse' | 'whatif' | 'fairness' | 'timeline' | 'documents'
 
 const PROTECTED_LABEL: Record<string, string> = { sex: 'Sex', foreign_worker: 'Foreign worker status', age: 'Age' }
 const GROUP_NAME: Record<string, string> = { foreign: 'foreign workers', non_foreign: 'non-foreign workers', male: 'men', female: 'women' }
@@ -35,7 +37,7 @@ function Stamp({ decision, pending }: { decision: Decision; pending: boolean }) 
   )
 }
 
-function Path({ cf, from, threshold }: { cf: Counterfactual; from: number; threshold: number }) {
+function Path({ cf, from, threshold, onShow, onTry }: { cf: Counterfactual; from: number; threshold: number; onShow: () => void; onTry: () => void }) {
   return (
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -53,6 +55,14 @@ function Path({ cf, from, threshold }: { cf: Counterfactual; from: number; thres
         <Pill tone="muted">{cf.source === 'dice' ? 'Found by DiCE' : 'Exhaustive search'}</Pill>
         {cf.robust && <Pill tone="muted">Robust margin</Pill>}
         {cf.plausibility && <Pill tone="muted">{pct(cf.plausibility.neighbours_repaid)} of nearest past applicants repaid</Pill>}
+      </div>
+      <div className="mt-3.5 flex flex-wrap gap-2">
+        <button onClick={onShow} className={buttonClass('secondary', 'sm')}>
+          <ScanSearch size={13} /> Show the changes on the file
+        </button>
+        <button onClick={onTry} className={buttonClass('ghost', 'sm')}>
+          <FlaskConical size={13} /> Try it in the simulator
+        </button>
       </div>
     </li>
   )
@@ -203,6 +213,7 @@ export function Audit() {
   const [done, setDone] = useState(false)
   const [missing, setMissing] = useState(false)
   const [tab, setTab] = useState<Tab>('overview')
+  const [picked, setPicked] = useState<number | null>(null)
 
   useEffect(() => {
     setEvents([])
@@ -210,6 +221,7 @@ export function Audit() {
     setMissing(false)
     setRecord(null)
     setTab('overview')
+    setPicked(null)
     getSchema().then(setSchema).catch(() => {})
     let close = () => {}
     getAudit(id)
@@ -262,9 +274,11 @@ export function Audit() {
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'overview', label: 'Overview' },
+    ...(app && schema ? [{ id: 'file' as Tab, label: 'Applicant file' }] : []),
     ...(score?.decision === 'refused' ? [{ id: 'recourse' as Tab, label: 'Ways to approval', count: paths.length }] : []),
     ...(score ? [{ id: 'whatif' as Tab, label: 'What-if simulator' }] : []),
     ...(fairness ? [{ id: 'fairness' as Tab, label: 'Fairness' }] : []),
+    ...(events.length > 1 ? [{ id: 'timeline' as Tab, label: 'Timeline' }] : []),
     ...(decision && done ? [{ id: 'documents' as Tab, label: 'Documents' }] : []),
   ]
 
@@ -357,9 +371,9 @@ export function Audit() {
                 )}
                 {score && (
                   <Card>
-                    <CardHeader title="What drives the score" aside="Exact SHAP contributions, log-odds" />
-                    <div className="px-5 pb-4">
-                      <FactorBars factors={score.top_factors} />
+                    <CardHeader title="From the average applicant to this one" aside="SHAP waterfall" />
+                    <div className="px-5 pb-4 pt-2">
+                      <Waterfall score={score} />
                     </div>
                   </Card>
                 )}
@@ -385,7 +399,20 @@ export function Audit() {
                   {paths.length > 0 && (
                     <ul className="divide-y divide-hairline">
                       {paths.map((cf, i) => (
-                        <Path key={i} cf={cf} from={score.default_probability} threshold={score.threshold} />
+                        <Path
+                          key={i}
+                          cf={cf}
+                          from={score.default_probability}
+                          threshold={score.threshold}
+                          onShow={() => {
+                            setPicked(i)
+                            setTab('file')
+                          }}
+                          onTry={() => {
+                            setPicked(i)
+                            setTab('whatif')
+                          }}
+                        />
                       ))}
                     </ul>
                   )}
@@ -418,7 +445,7 @@ export function Audit() {
 
             {tab === 'whatif' && score && app && schema && (
               <Card className="p-5">
-                <WhatIf application={app} schema={schema} base={score} paths={paths} />
+                <WhatIf key={picked ?? -1} application={app} schema={schema} base={score} paths={paths} initial={picked !== null ? paths[picked] : undefined} />
               </Card>
             )}
 
@@ -448,6 +475,44 @@ export function Audit() {
                 </Card>
                 <GroupFairness fairness={fairness} />
               </>
+            )}
+
+            {tab === 'file' && app && schema && (
+              <Card>
+                <CardHeader
+                  title="Applicant file"
+                  aside={
+                    paths.length > 0 ? (
+                      <span className="flex flex-wrap items-center gap-1">
+                        {[null, ...paths.map((_, i) => i)].map((i) => (
+                          <button
+                            key={i ?? 'none'}
+                            onClick={() => setPicked(i)}
+                            className={`h-7 rounded-full px-3 text-[12.5px] transition ${
+                              picked === i ? 'bg-ink text-canvas' : 'text-soft ring-1 ring-inset ring-hairline hover:bg-raised'
+                            }`}
+                          >
+                            {i === null ? 'As submitted' : `With path ${i + 1}`}
+                          </button>
+                        ))}
+                      </span>
+                    ) : undefined
+                  }
+                >
+                  {picked !== null && paths[picked]
+                    ? `Path ${picked + 1} brings the risk from ${pct(score?.default_probability ?? 0)} to ${pct(paths[picked].new_probability)}`
+                    : 'As submitted, with what each attribute allows'}
+                </CardHeader>
+                <div className="p-5">
+                  <ApplicantFile application={app} schema={schema} path={picked !== null ? paths[picked] : null} />
+                </div>
+              </Card>
+            )}
+
+            {tab === 'timeline' && record && (
+              <Card className="p-5">
+                <Timeline events={events} startedAt={record.started_at} finishedAt={record.finished_at} />
+              </Card>
             )}
 
             {tab === 'documents' && decision && done && <Documents id={id} decision={decision} />}
