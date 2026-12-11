@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Status, Tone } from '../lib/status'
 
 const TONE: Record<Tone, string> = {
@@ -52,12 +53,13 @@ export function CardHeader({ title, aside, children }: { title: string; aside?: 
   )
 }
 
-export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, eyebrow, sub, actions }: { title: string; eyebrow?: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[26px] font-semibold leading-tight">{title}</h1>
-        {sub && <p className="mt-1 max-w-2xl text-muted">{sub}</p>}
+        {eyebrow && <p className="mb-1.5 text-[12.5px] font-medium text-muted">{eyebrow}</p>}
+        <h1 className="display text-[34px] sm:text-[38px]">{title}</h1>
+        {sub && <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-muted">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -76,36 +78,110 @@ export const buttonClass = (kind: ButtonKind = 'secondary', size: 'sm' | 'md' = 
     size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-9 px-4 text-[14px]'
   } ${BUTTON[kind]}`
 
-export function Kpi({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone }) {
+/** A number that glides from its previous value to the new one. */
+export function Count({ value, format = (n) => n.toFixed(0) }: { value: number; format?: (n: number) => string }) {
+  const [shown, setShown] = useState(0)
+  const from = useRef(0)
+  useEffect(() => {
+    const start = from.current
+    if (start === value) return
+    const ms = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms)
+      const v = start + (value - start) * (1 - Math.pow(1 - k, 3))
+      from.current = v
+      setShown(v)
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <>{format(shown)}</>
+}
+
+export function Kpi({ label, value, hint, tone, icon: Icon }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone; icon?: LucideIcon }) {
   const color = tone === 'positive' ? 'text-positive' : tone === 'negative' ? 'text-negative' : tone === 'caution' ? 'text-caution' : 'text-ink'
   return (
     <div className="card px-5 py-4">
-      <p className="text-[13px] text-muted">{label}</p>
-      <p className={`num mt-1.5 text-[28px] font-semibold leading-none tracking-tight ${color}`}>{value}</p>
+      <p className="flex items-center justify-between gap-2 text-[13px] text-muted">
+        {label}
+        {Icon && (
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-canvas text-faint ring-1 ring-inset ring-hairline">
+            <Icon size={14} strokeWidth={1.9} />
+          </span>
+        )}
+      </p>
+      <p className={`num mt-1 text-[28px] font-semibold leading-none tracking-tight ${color}`}>
+        {value ?? <span className="skeleton inline-block h-7 w-16 align-middle" />}
+      </p>
       {hint && <p className="mt-2 text-[12.5px] text-muted">{hint}</p>}
     </div>
   )
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (t: T) => void }) {
+  const row = useRef<HTMLDivElement>(null)
+  const [edge, setEdge] = useState<'' | 'left' | 'right' | 'both'>('')
+  useEffect(() => {
+    const el = row.current
+    if (!el) return
+    const update = () => {
+      const more = el.scrollWidth - el.clientWidth > 2
+      const left = el.scrollLeft > 2
+      const right = more && el.scrollLeft < el.scrollWidth - el.clientWidth - 2
+      setEdge(left && right ? 'both' : left ? 'left' : right ? 'right' : '')
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      el.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [tabs.length])
+  useEffect(() => {
+    // Keeps the selected tab visible in the row without scrolling the page.
+    const el = row.current
+    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!el || !tab) return
+    if (tab.offsetLeft < el.scrollLeft) el.scrollLeft = tab.offsetLeft - 24
+    else if (tab.offsetLeft + tab.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = tab.offsetLeft + tab.offsetWidth - el.clientWidth + 24
+  }, [value])
+
+  const move = (e: React.KeyboardEvent, i: number) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = tabs[(i + step + tabs.length) % tabs.length]
+    onChange(next.id)
+    row.current?.querySelector<HTMLElement>(`[data-tab="${next.id}"]`)?.focus()
+  }
+
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-hairline">
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          role="tab"
-          aria-selected={value === t.id}
-          onClick={() => onChange(t.id)}
-          className={`relative -mb-px flex h-10 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-[14px] transition-colors ${
-            value === t.id ? 'border-ink font-medium text-ink' : 'border-transparent text-muted hover:text-ink'
-          }`}
-        >
-          {t.label}
-          {t.count !== undefined && (
-            <span className="num rounded-full bg-canvas px-1.5 text-[11px] text-muted ring-1 ring-inset ring-hairline">{t.count}</span>
-          )}
-        </button>
-      ))}
+    <div className="relative border-b border-hairline">
+      <div ref={row} role="tablist" className={`no-scrollbar flex gap-1 overflow-x-auto ${edge ? `scroll-fade-${edge}` : ''}`}>
+        {tabs.map((t, i) => (
+          <button
+            key={t.id}
+            role="tab"
+            data-tab={t.id}
+            aria-selected={value === t.id}
+            tabIndex={value === t.id ? 0 : -1}
+            onClick={() => onChange(t.id)}
+            onKeyDown={(e) => move(e, i)}
+            className={`relative -mb-px flex h-10 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-[14px] transition-colors ${
+              value === t.id ? 'border-ink font-medium text-ink' : 'border-transparent text-muted hover:text-ink'
+            }`}
+          >
+            {t.label}
+            {t.count !== undefined && (
+              <span className="num rounded-full bg-canvas px-1.5 text-[11px] text-muted ring-1 ring-inset ring-hairline">{t.count}</span>
+            )}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

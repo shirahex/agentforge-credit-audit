@@ -216,6 +216,7 @@ export interface AuditSummary {
   attempts: number
   paths: number
   review: Review | null
+  escalation_reason?: string | null
 }
 
 export interface AuditRecord extends AuditSummary {

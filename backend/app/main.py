@@ -4,6 +4,7 @@ GET  /health                    liveness, model, LLM status, state of the stores
 GET  /api/schema                applicant attributes (labels, options, ranges) for the form
 GET  /api/samples               demo applicant files taken from the test set
 GET  /api/model                 model card data: metrics, policies, curves, importance, group fairness
+GET  /api/quota                 audits this visitor may still start this hour on the public demo
 GET  /api/fairness              Fairlearn group metrics of both model variants
 POST /api/score                 score a file without running the agents (what-if simulator, no LLM)
 POST /api/audits                start an audit, returns {run_id}
@@ -92,6 +93,7 @@ def _public(run: dict, full: bool) -> dict:
         "escalated": d["escalated"] if d else False, "attempts": d["attempts"] if d else 0,
         "paths": len(d["counterfactuals"]) if d else 0, "review": run["review"],
         "report_id": d.get("report_id") if d else None, "error": run["error"],
+        "escalation_reason": d.get("escalation_reason") if d else None,
     }
     if full:
         out["application"] = run["application"]
@@ -163,10 +165,24 @@ def _allow(client: str) -> bool:
     return True
 
 
+def _client(request: Request) -> str:
+    return request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0].strip()
+
+
+@app.get("/api/quota")
+def quota(request: Request) -> dict:
+    """Audits this visitor may still start in the current hour (limit 0: no limit)."""
+    limit = config.DEMO_AUDITS_PER_HOUR
+    if limit <= 0:
+        return {"limit": 0, "remaining": 0}
+    now, recent = time.time(), _started[_client(request)]
+    used = sum(1 for t in recent if now - t <= 3600)
+    return {"limit": limit, "remaining": max(0, limit - used)}
+
+
 @app.post("/api/audits")
 def start_audit(application: LoanApplication, request: Request) -> dict:
-    client = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0].strip()
-    if not _allow(client):
+    if not _allow(_client(request)):
         raise HTTPException(429, f"demo limit reached: {config.DEMO_AUDITS_PER_HOUR} audits per hour; "
                                  "open the past audits or try again later")
     return {"run_id": service().start(application)}

@@ -1,7 +1,9 @@
-import { ArrowRight, Check, FileSearch, Gauge, Route, Scale, ScrollText } from 'lucide-react'
+import { ArrowRight, Check, FileSearch, FileText, Gauge, Landmark, Menu, Plus, Route, Scale, ScrollText, ShieldCheck, UserRoundCheck, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { Logo } from '../components/Logo'
+import { Brand } from '../components/Logo'
+
+const REPO = 'https://github.com/shirahex/agentforge-credit-audit'
 import { useCountUp, useReveal, useScrollProgress, useScrollY } from '../lib/hooks'
 
 /* Figures published by eval/run_eval.py on the 200 held-out files (99 refusals). */
@@ -56,34 +58,79 @@ const AGENTS = [
   },
 ]
 
-function Nav({ solid }: { solid: boolean }) {
+const LINKS = [
+  ['#product', 'Product'],
+  ['#how', 'How it works'],
+  ['#evidence', 'Evidence'],
+  ['#fairness', 'Fairness'],
+  ['#faq', 'FAQ'],
+] as const
+
+function Nav() {
+  const [open, setOpen] = useState(false)
+  const [solid, setSolid] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setSolid(window.scrollY > 40)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
   return (
     <header
       className={`fixed inset-x-0 top-0 z-40 transition-all duration-300 ${
-        solid ? 'border-b border-white/10 bg-night/80 backdrop-blur-xl' : 'border-b border-transparent'
+        solid || open ? 'border-b border-white/10 bg-night/85 backdrop-blur-xl' : 'border-b border-transparent'
       }`}
     >
-      <nav className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6 text-[14px] text-white/70">
-        <Link to="/" className="flex items-center gap-2.5 text-white">
-          <Logo inverted />
-          <span className="text-[15px] font-semibold tracking-tight">AgentForge</span>
+      <nav className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6 text-[14px] text-white/70" aria-label="Main">
+        <Link to="/" aria-label="AgentForge, home">
+          <Brand inverted />
         </Link>
-        <a href="#how" className="hidden transition hover:text-white md:block">
-          How it works
-        </a>
-        <a href="#evidence" className="hidden transition hover:text-white md:block">
-          Evidence
-        </a>
-        <a href="#fairness" className="hidden transition hover:text-white md:block">
-          Fairness
-        </a>
-        <Link
-          to="/app"
-          className="ml-auto inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 font-medium text-night transition hover:bg-white/90"
-        >
-          Open the console <ArrowRight size={15} />
-        </Link>
+        <div className="hidden items-center gap-7 md:flex">
+          {LINKS.map(([href, label]) => (
+            <a key={href} href={href} className="transition hover:text-white">
+              {label}
+            </a>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <a href={REPO} target="_blank" rel="noreferrer" className="hidden h-9 items-center px-3 transition hover:text-white sm:inline-flex">
+            GitHub
+          </a>
+          <Link
+            to="/app"
+            className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full bg-white px-4 font-medium text-night transition hover:bg-white/90"
+          >
+            <span className="sm:hidden">Console</span>
+            <span className="hidden sm:inline">Open the console</span> <ArrowRight size={15} />
+          </Link>
+          <button
+            onClick={() => setOpen((o) => !o)}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white md:hidden"
+            aria-label={open ? 'Close the menu' : 'Open the menu'}
+            aria-expanded={open}
+          >
+            {open ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
       </nav>
+      {open && (
+        <div className="settle border-t border-white/10 px-6 pb-6 pt-2 md:hidden">
+          {LINKS.map(([href, label]) => (
+            <a key={href} href={href} onClick={() => setOpen(false)} className="block border-b border-white/10 py-3.5 text-[16px] text-white/85">
+              {label}
+            </a>
+          ))}
+          <a href={REPO} target="_blank" rel="noreferrer" className="block py-3.5 text-[16px] text-white/85">
+            GitHub
+          </a>
+        </div>
+      )}
     </header>
   )
 }
@@ -216,7 +263,8 @@ function HowItWorks() {
       <div className="sticky top-0 flex min-h-screen items-center py-20">
         <div className="mx-auto grid w-full max-w-6xl gap-12 px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div>
-            <h2 className="text-[40px] font-semibold leading-[1.05] tracking-tight text-ink sm:text-[48px]">Five agents, one case file.</h2>
+            <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent-ink">How it works</p>
+            <h2 className="display mt-3 text-[46px] text-ink sm:text-[58px]">Five agents, <em>one case file.</em></h2>
             <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted">
               Each agent has one job and its own tools. They hand the file to each other in a LangGraph state machine, and the auditor can send the
               search back up to three times.
@@ -326,11 +374,12 @@ function Evidence() {
   const headline = useCountUp(78, visible)
 
   return (
-    <section id="evidence" className="mx-auto max-w-6xl px-6 py-28">
+    <section id="evidence" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-28">
       <div className="grid gap-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
         <div className="reveal">
-          <p className="num text-[96px] font-semibold leading-none tracking-tighter text-accent">{Math.round(headline)}%</p>
-          <h2 className="mt-4 text-[32px] font-semibold leading-tight tracking-tight">of refused applicants leave with a way to approval that holds up.</h2>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent-ink">Evidence</p>
+          <p className="num display mt-3 text-[120px] text-accent">{Math.round(headline)}%</p>
+          <h2 className="display mt-3 text-[36px] sm:text-[40px]">of refused applicants leave with a way to approval <em>that holds up.</em></h2>
           <p className="mt-4 text-[16px] leading-relaxed text-muted">
             Measured on the 99 refusals of a test set the model never saw. Sound means valid, actionable, realistic, robust and fair. Remove one agent and
             the figure halves, or wrong advice reaches the applicant.
@@ -372,10 +421,11 @@ function Fairness() {
     { label: 'Aged 18 to 25 vs the most approved age band', full: 18, unaware: 11 },
   ]
   return (
-    <section id="fairness" className="border-y border-hairline bg-surface">
+    <section id="fairness" className="scroll-mt-16 border-y border-hairline bg-surface">
       <div className="mx-auto grid max-w-6xl gap-14 px-6 py-28 lg:grid-cols-2">
         <div className="reveal">
-          <h2 className="text-[36px] font-semibold leading-tight tracking-tight">Bias is measured, not assumed away.</h2>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent-ink">Fairness</p>
+          <h2 className="display mt-3 text-[42px] sm:text-[48px]">Bias is measured, <em>not assumed away.</em></h2>
           <p className="mt-4 text-[16px] leading-relaxed text-muted">
             Every decision goes through a flip test: change only the sex, the age or the nationality and score again. Twenty-two test files depend on a
             protected attribute; the auditor caught all twenty-two and sent them to a person. Group gaps are measured with Fairlearn for the audited model
@@ -457,7 +507,8 @@ function Documents() {
           </div>
         </div>
         <div className="reveal">
-          <h2 className="text-[36px] font-semibold leading-tight tracking-tight">The case closes with paperwork a regulator can read.</h2>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent-ink">Documents</p>
+          <h2 className="display mt-3 text-[42px] sm:text-[48px]">The case closes with paperwork <em>a regulator can read.</em></h2>
           <p className="mt-4 text-[16px] leading-relaxed text-muted">
             A PDF report with every figure, tool call and rejection, a JSONL trace of the run, and a letter to the applicant in French that states the
             reasons, the verified path and the right to a human review. Every number in the text is checked against the tools before it is accepted.
@@ -471,12 +522,288 @@ function Documents() {
   )
 }
 
+const STACK = ['LightGBM', 'TreeSHAP', 'DiCE', 'Fairlearn', 'LangGraph', 'FastAPI', 'German Credit, UCI', 'Gower kNN', 'SQLite checkpoints', 'React']
+
+function Stack() {
+  const row = [...STACK, ...STACK]
+  return (
+    <section aria-label="Built with" className="border-b border-hairline bg-surface">
+      <div className="mx-auto flex max-w-6xl items-center gap-8 overflow-hidden px-6 py-5">
+        <p className="hidden shrink-0 text-[12.5px] font-medium text-muted sm:block">Built on open, inspectable tools</p>
+        <div className="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]">
+          <ul className="marquee flex w-max gap-10 text-[15px] font-medium text-soft">
+            {row.map((t, i) => (
+              <li key={i} className="whitespace-nowrap" aria-hidden={i >= STACK.length}>
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** What the product does, each with a small piece of the real interface. */
+function Product() {
+  return (
+    <section id="product" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-28">
+      <div className="reveal max-w-2xl">
+        <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent-ink">Product</p>
+        <h2 className="display mt-3 text-[44px] sm:text-[56px]">
+          A refusal should be <em>a starting point,</em> not a dead end.
+        </h2>
+        <p className="mt-5 text-[17px] leading-relaxed text-muted">
+          Credit models are accurate and opaque. AgentForge wraps one in an audit: every decision comes out explained, with a verified way back for the
+          applicant, a fairness check, and a person in charge whenever the machine should not decide alone.
+        </p>
+      </div>
+
+      <div className="mt-14 grid gap-4 md:grid-cols-6">
+        <article className="reveal card p-6 md:col-span-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-wash text-accent-ink">
+            <Gauge size={19} />
+          </span>
+          <h3 className="mt-5 text-[19px] font-semibold">A reason anyone can read</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted">Exact SHAP values say which factors raised the risk and which lowered it. The wording is checked against them, number by number.</p>
+          <div className="mt-6 space-y-2.5 rounded-xl bg-canvas p-4" aria-hidden="true">
+            {[
+              ['Checking account: overdrawn', 0.9, true],
+              ['Other instalment plans: bank', 0.5, true],
+              ['Time in employment: 4 to 7 years', 0.38, false],
+            ].map(([label, w, up]) => (
+              <div key={String(label)} className="flex items-center gap-3 text-[12.5px]">
+                <span className="w-48 truncate text-soft">{label}</span>
+                <span className="h-1.5 flex-1 rounded-full bg-hairline">
+                  <span className={`block h-1.5 rounded-full ${up ? 'bg-negative' : 'bg-positive'}`} style={{ width: `${Number(w) * 100}%` }} />
+                </span>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="reveal card p-6 md:col-span-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-positive/10 text-positive">
+            <Route size={19} />
+          </span>
+          <h3 className="mt-5 text-[19px] font-semibold">A way back that is verified</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted">The smallest realistic changes that turn a refusal into an approval, re-scored by the model and rejected when they are unrealistic or unfair.</p>
+          <div className="mt-6 rounded-xl bg-canvas p-4" aria-hidden="true">
+            <p className="text-[13px] font-medium">Repay over 12 months instead of 18, and bring the checking account above 200 DM.</p>
+            <p className="num mt-2 text-[13px]">
+              <span className="text-muted line-through">57%</span>
+              <span className="ml-2 font-semibold text-positive">22%</span>
+              <span className="ml-2 text-muted">risk after the change, threshold 26%</span>
+            </p>
+          </div>
+        </article>
+
+        <article className="reveal card p-6 md:col-span-2">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-caution/12 text-caution">
+            <Scale size={19} />
+          </span>
+          <h3 className="mt-5 text-[19px] font-semibold">Fairness, tested per file</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted">The flip test scores the file again with only the sex, the age or the nationality changed. If the decision moves, a person decides.</p>
+        </article>
+
+        <article className="reveal card p-6 md:col-span-2">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-wash text-accent-ink">
+            <UserRoundCheck size={19} />
+          </span>
+          <h3 className="mt-5 text-[19px] font-semibold">A person when it matters</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted">Borderline scores, failed fairness tests and files with no way back go to a review inbox. The reviewer's name and reason enter the report.</p>
+        </article>
+
+        <article className="reveal card p-6 md:col-span-2">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink text-canvas">
+            <ScrollText size={19} />
+          </span>
+          <h3 className="mt-5 text-[19px] font-semibold">Paperwork included</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted">A PDF audit report, a JSONL trace of every tool call, and a letter to the applicant in French with the reasons and the path.</p>
+        </article>
+      </div>
+    </section>
+  )
+}
+
+function Audiences() {
+  const rows = [
+    {
+      icon: Landmark,
+      title: 'Credit risk teams',
+      text: 'See why each file scored as it did, test changes live in the what-if simulator, and keep the model honest with calibration and cost curves.',
+    },
+    {
+      icon: ShieldCheck,
+      title: 'Compliance and audit',
+      text: 'Every decision leaves a report, a trace and a fairness verdict. Group gaps are measured with confidence intervals, not asserted.',
+    },
+    {
+      icon: FileText,
+      title: 'Applicants',
+      text: 'A letter that says why, what would change the answer, and how to ask a person to look at the file again.',
+    },
+  ]
+  return (
+    <section className="mx-auto max-w-6xl px-6 py-28">
+      <div className="reveal max-w-2xl">
+        <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent-ink">Who it serves</p>
+        <h2 className="display mt-3 text-[42px] sm:text-[48px]">
+          One audit, <em>three readers.</em>
+        </h2>
+      </div>
+      <div className="mt-12 grid gap-px overflow-hidden rounded-panel border border-hairline bg-hairline md:grid-cols-3">
+        {rows.map((r) => {
+          const Icon = r.icon
+          return (
+            <div key={r.title} className="reveal bg-surface p-7">
+              <Icon size={22} className="text-accent-ink" strokeWidth={1.7} />
+              <h3 className="mt-5 text-[18px] font-semibold">{r.title}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">{r.text}</p>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+const FAQ: [string, string][] = [
+  [
+    'Does the language model decide who gets a loan?',
+    'No. The score comes from a calibrated LightGBM model and every figure comes from a tool. The language model plans the search and writes the words; its answers are checked against the tool outputs, retried once, and replaced by rule-based wording when they fail.',
+  ],
+  [
+    'What happens when the agents are unsure?',
+    'The file goes to a person. Borderline scores, a decision that changes with a protected attribute, no verified way to approval, or a near-identical past file decided the other way all stop the audit and open a review.',
+  ],
+  [
+    'Can a way to approval ask someone to change their age or nationality?',
+    'Never. Protected and fixed attributes are locked. Amounts and durations can only go down, account standing can only improve, and every proposal is re-scored and checked for realism against real past applicants.',
+  ],
+  [
+    'What data is it trained on?',
+    'The public German Credit dataset (1,000 loan files). The model never saw the 200 test files used for the published figures. Amounts are in Deutsche Mark, as in the dataset.',
+  ],
+  [
+    'Does it work without an API key?',
+    'Yes. Set the language model provider to none and every agent runs on rules. The scores, paths and fairness checks are identical; only the wording changes.',
+  ],
+  [
+    'Is it ready for real lending decisions?',
+    'It is a research system built for a Master in AI. The method, the code and the evaluation are open for review; a lender would need to retrain and validate it on its own portfolio and under its own regulator before use.',
+  ],
+]
+
+function Faq() {
+  return (
+    <section id="faq" className="scroll-mt-16 border-t border-hairline bg-surface">
+      <div className="mx-auto grid max-w-6xl gap-12 px-6 py-28 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+        <div className="reveal">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent-ink">FAQ</p>
+          <h2 className="display mt-3 text-[42px] sm:text-[48px]">
+            Questions, <em>answered.</em>
+          </h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-muted">
+            The architecture, the evaluation and every agent are documented in the{' '}
+            <a href={REPO} target="_blank" rel="noreferrer" className="text-accent-ink underline-offset-4 hover:underline">
+              repository
+            </a>
+            .
+          </p>
+        </div>
+        <div className="reveal divide-y divide-hairline border-y border-hairline">
+          {FAQ.map(([q, a]) => (
+            <details key={q} className="group py-1">
+              <summary className="flex items-center justify-between gap-6 py-4 text-[16px] font-medium">
+                {q}
+                <Plus size={18} className="shrink-0 text-muted transition-transform duration-200 group-open:rotate-45" />
+              </summary>
+              <p className="pb-5 pr-10 text-[15px] leading-relaxed text-muted">{a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Footer() {
+  const cols: [string, [string, string][]][] = [
+    [
+      'Product',
+      [
+        ['/app', 'Console'],
+        ['/app/new', 'New audit'],
+        ['/app/review', 'Review inbox'],
+        ['/app/model', 'Model and fairness'],
+      ],
+    ],
+    [
+      'Learn',
+      [
+        ['#how', 'How it works'],
+        ['#evidence', 'Evidence'],
+        ['#fairness', 'Fairness'],
+        ['#faq', 'FAQ'],
+      ],
+    ],
+    [
+      'Project',
+      [
+        [REPO, 'Source code'],
+        [`${REPO}/blob/main/docs/architecture.md`, 'Architecture'],
+        [`${REPO}/blob/main/docs/result-analysis.md`, 'Result analysis'],
+      ],
+    ],
+  ]
+  return (
+    <footer className="relative border-t border-white/10">
+      <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+        <div>
+          <Brand inverted />
+          <p className="mt-4 max-w-xs text-[13.5px] leading-relaxed text-white/50">
+            Agentic credit audit with verified counterfactual explanations. Every refused loan gets a reason and a way back.
+          </p>
+        </div>
+        {cols.map(([title, links]) => (
+          <div key={title}>
+            <p className="text-[12.5px] font-semibold text-white/80">{title}</p>
+            <ul className="mt-3 space-y-2 text-[13.5px] text-white/50">
+              {links.map(([to, label]) => (
+                <li key={label}>
+                  {to.startsWith('/') ? (
+                    <Link to={to} className="transition hover:text-white">
+                      {label}
+                    </Link>
+                  ) : (
+                    <a href={to} {...(to.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})} className="transition hover:text-white">
+                      {label}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-5 text-[12.5px] text-white/40">
+          <span>© 2026 AgentForge, Marouane Daouki and Imane Alouani</span>
+          <span>Master IA, Faculté des Sciences Ben M'Sik, Université Hassan II de Casablanca</span>
+        </div>
+      </div>
+    </footer>
+  )
+}
+
 export function Landing() {
   const y = useScrollY()
   useReveal()
   useEffect(() => {
     const prev = document.documentElement.dataset.theme
     document.documentElement.dataset.theme = 'light'
+    document.title = 'AgentForge · Every refused loan gets a reason and a way back'
     return () => {
       if (prev) document.documentElement.dataset.theme = prev
     }
@@ -484,9 +811,13 @@ export function Landing() {
 
   return (
     <div data-theme="light" className="bg-canvas text-ink">
-      <Nav solid={y > 40} />
+      <a href="#product" className="sr-only z-[70] rounded-control bg-white px-3 py-2 text-night focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
+        Skip to content
+      </a>
+      <Nav />
 
       <section className="relative overflow-hidden bg-night pb-24 pt-32 text-white sm:pt-40">
+        <div className="grain pointer-events-none absolute inset-0" />
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.35]"
           style={{
@@ -505,15 +836,18 @@ export function Landing() {
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[12.5px] text-white/70">
               <span className="h-1.5 w-1.5 rounded-full bg-[#3cc28f]" /> Agentic credit audit with counterfactual explanations
             </p>
-            <h1 className="mt-6 text-[46px] font-semibold leading-[1.02] tracking-[-0.03em] sm:text-[64px]">
-              Every refused loan gets a reason and a way back.
+            <h1 className="display mt-6 text-[54px] sm:text-[76px] lg:text-[84px]">
+              Every refused loan gets a reason <em className="text-[#9db0ff]">and a way back.</em>
             </h1>
             <p className="mt-6 max-w-lg text-[18px] leading-relaxed text-white/65">
               Five AI agents audit a credit decision. They explain the score, search for the smallest realistic change that turns it into an approval,
               test it for bias, and write the letter. When they are unsure, a person decides.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
-              <Link to="/app/new" className="inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 text-[15px] font-medium text-white shadow-[0_8px_30px_-6px_rgba(43,78,255,0.7)] transition hover:brightness-110">
+              <Link
+                to="/app/new"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 text-[15px] font-medium text-white shadow-[0_8px_30px_-6px_rgba(43,78,255,0.7)] transition hover:brightness-110"
+              >
                 Run a live audit <ArrowRight size={16} />
               </Link>
               <a href="#how" className="inline-flex h-12 items-center rounded-full border border-white/20 px-6 text-[15px] font-medium text-white/85 transition hover:bg-white/5">
@@ -522,9 +856,9 @@ export function Landing() {
             </div>
             <dl className="mt-14 grid max-w-lg grid-cols-3 gap-6 border-t border-white/10 pt-6">
               {[
-                ['1,000', 'real loan files, German Credit'],
+                ['78%', 'of refusals get a sound way back'],
                 ['0.806', 'test AUC, calibrated LightGBM'],
-                ['104', 'automated tests'],
+                ['22 of 22', 'bias-dependent files caught'],
               ].map(([v, k]) => (
                 <div key={k}>
                   <dt className="num text-[24px] font-semibold tracking-tight">{v}</dt>
@@ -537,31 +871,36 @@ export function Landing() {
         </div>
       </section>
 
+      <Stack />
+      <Product />
       <HowItWorks />
       <Evidence />
       <Fairness />
       <Documents />
+      <Audiences />
+      <Faq />
 
       <section className="relative overflow-hidden bg-night text-white">
+        <div className="grain pointer-events-none absolute inset-0" />
         <div
           className="pointer-events-none absolute -bottom-48 left-1/2 h-[480px] w-[820px] -translate-x-1/2 rounded-full opacity-50 blur-[110px]"
           style={{ background: 'radial-gradient(closest-side, #2b4eff, transparent)' }}
         />
-        <div className="relative mx-auto max-w-6xl px-6 py-24 text-center">
-          <h2 className="mx-auto max-w-2xl text-[40px] font-semibold leading-tight tracking-tight">Pick a real applicant and watch the five agents work.</h2>
-          <p className="mx-auto mt-4 max-w-xl text-[16px] text-white/60">Six files from the held-out test set, one for each route an audit can take.</p>
-          <Link to="/app/new" className="mt-9 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[15px] font-medium text-night transition hover:bg-white/90">
-            Open the console <ArrowRight size={16} />
-          </Link>
-        </div>
-        <footer className="relative border-t border-white/10">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-[13px] text-white/45">
-            <span className="flex items-center gap-2.5 text-white/70">
-              <Logo inverted size={20} /> AgentForge
-            </span>
-            <span>Marouane Daouki and Imane Alouani, Master IA, Faculté des Sciences Ben M'Sik, Université Hassan II de Casablanca</span>
+        <div className="relative mx-auto max-w-6xl px-6 py-28 text-center">
+          <h2 className="display mx-auto max-w-3xl text-[48px] sm:text-[64px]">
+            Pick a real applicant and <em className="text-[#9db0ff]">watch the agents work.</em>
+          </h2>
+          <p className="mx-auto mt-5 max-w-xl text-[16px] text-white/60">Six files from the held-out test set, one for each route an audit can take. About half a minute each.</p>
+          <div className="mt-9 flex flex-wrap justify-center gap-3">
+            <Link to="/app/new" className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[15px] font-medium text-night transition hover:bg-white/90">
+              Run a live audit <ArrowRight size={16} />
+            </Link>
+            <Link to="/app" className="inline-flex h-12 items-center rounded-full border border-white/20 px-7 text-[15px] font-medium text-white/85 transition hover:bg-white/5">
+              Open the console
+            </Link>
           </div>
-        </footer>
+        </div>
+        <Footer />
       </section>
     </div>
   )

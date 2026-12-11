@@ -10,11 +10,7 @@ import { Landing } from './pages/Landing'
 import { Model } from './pages/Model'
 import { NewAudit } from './pages/NewAudit'
 
-try {
-  document.documentElement.dataset.theme = localStorage.getItem('af-theme') ?? 'light'
-} catch {
-  document.documentElement.dataset.theme = 'light'
-}
+// The theme is set in index.html before the first paint: the saved choice, else the system setting.
 
 /** Old links (/audit/:id) from reports and earlier versions. */
 function OldAudit() {

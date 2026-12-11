@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plot, polyline } from '../components/Plot'
+import { Kpi, PageHeader } from '../components/ui'
+import { useTitle } from '../lib/hooks'
 import { getModelCard } from '../lib/api'
 import { pct } from '../lib/format'
 import type { AttributeFairness, AuditStats, FairnessComparison, ModelCard } from '../types'
@@ -132,14 +134,32 @@ function FairnessSection({ f }: { f: FairnessComparison }) {
 }
 
 export function Model() {
+  useTitle("Model and fairness")
   const [card, setCard] = useState<ModelCard | null>(null)
   const [error, setError] = useState(false)
   useEffect(() => {
     getModelCard().then(setCard).catch(() => setError(true))
   }, [])
 
-  if (error) return <p className="text-sm text-negative">The model card could not be loaded because the backend does not answer.</p>
-  if (!card) return <p className="text-muted">Loading the model card.</p>
+  if (error)
+    return (
+      <>
+        <PageHeader title="Model and fairness" />
+        <p className="text-[13.5px] text-negative">The model card could not be loaded: the audit service does not answer yet. This page retries when you come back.</p>
+      </>
+    )
+  if (!card)
+    return (
+      <>
+        <PageHeader title="Model and fairness" />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skeleton h-[104px]" />
+          ))}
+        </div>
+        <div className="skeleton mt-6 h-64" />
+      </>
+    )
 
   const { meta, comparison, summary } = card
   const t = meta.test
@@ -151,15 +171,18 @@ export function Model() {
 
   return (
     <>
-      <header className="max-w-3xl">
-        <h1 className="text-[26px] font-semibold leading-tight">Model and fairness</h1>
-        <p className="mt-1 text-muted">
-          A calibrated LightGBM model trained on {meta.data.train_rows} German Credit files and tested on {meta.data.test_rows}{' '}
-          it never saw. Predicted risk can only grow with the duration, the amount and the instalment rate, so a smaller
-          request never scores worse.
-        </p>
-        <p className="num mt-2 text-sm text-faint">{meta.version}</p>
-      </header>
+      <PageHeader
+        title="Model and fairness"
+        eyebrow={<span className="font-mono">{meta.version}</span>}
+        sub={`A calibrated LightGBM model trained on ${meta.data.train_rows} German Credit files and tested on ${meta.data.test_rows} it never saw. Predicted risk can only grow with the duration, the amount and the instalment rate, so a smaller request never scores worse.`}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi label="Test AUC" value={f3(t.auc)} hint={`95% interval ${f3(t.auc_ci95[0])} to ${f3(t.auc_ci95[1])}`} />
+        <Kpi label="Cross-validation AUC" value={f3(meta.cv.lightgbm_auc)} hint={`Logistic baseline ${f3(meta.cv.baseline_logreg_auc)}`} />
+        <Kpi label="Refusal threshold" value={pct(meta.threshold)} hint="Balanced policy, in use" />
+        <Kpi label="Brier score" value={f3(t.brier)} hint="Lower is better calibrated" />
+      </div>
 
       <section className="mt-10">
         <h2 className="text-[18px] font-semibold">Accuracy on the test set</h2>

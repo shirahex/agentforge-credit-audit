@@ -138,3 +138,32 @@ export function Pipeline({ view, maxAttempts }: { view: PipelineView; maxAttempt
     </>
   )
 }
+
+const DOT: Record<StepState, string> = {
+  idle: 'bg-hairline',
+  skipped: 'bg-hairline',
+  running: 'bg-accent animate-pulse',
+  done: 'bg-ink',
+  rejected: 'bg-negative',
+  escalated: 'bg-caution',
+}
+
+/** The five agents on one line, once the audit is over: the full diagram opens on demand. */
+export function PipelineStrip({ view }: { view: PipelineView }) {
+  return (
+    <ol className="flex flex-wrap items-center gap-x-1 gap-y-1.5 text-[12.5px]" aria-label="Agents that worked on this file">
+      {NODES.map((n, i) => {
+        const s = view.states[n.id]
+        return (
+          <li key={n.id} className="flex items-center gap-1">
+            <span className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 ${s === 'skipped' ? 'text-faint' : 'text-soft'}`} title={s === 'skipped' ? 'Not needed' : n.role}>
+              <span className={`h-1.5 w-1.5 rounded-full ${DOT[s]}`} />
+              {n.name}
+            </span>
+            {i < NODES.length - 1 && <span className="h-px w-3 bg-hairline" aria-hidden="true" />}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
