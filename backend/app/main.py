@@ -34,6 +34,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -270,6 +271,22 @@ def audit_trace(run_id: str) -> FileResponse:
     return FileResponse(file, media_type="application/x-ndjson", filename=f"trace-{run_id}.jsonl")
 
 
+class _InterfaceGZip:
+    """Compresses the interface files only; the API and its event streams are left untouched."""
+
+    def __init__(self, app):
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=800)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not scope["path"].startswith(("/api", "/health")):
+            await self.gzip(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(_InterfaceGZip)
+
 # Built interface (frontend/dist), served by the API in production so the whole app is one service.
 _DIST = ROOT / "frontend" / "dist"
 if _DIST.exists():
@@ -279,5 +296,7 @@ if _DIST.exists():
             raise HTTPException(404, "unknown route")
         file = (_DIST / path).resolve()
         if path and file.is_file() and _DIST.resolve() in file.parents:
-            return FileResponse(file)
-        return FileResponse(_DIST / "index.html")  # client-side routes
+            # Built files carry a content hash in their name: they can be cached for a year.
+            cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "public, max-age=3600"
+            return FileResponse(file, headers={"Cache-Control": cache})
+        return FileResponse(_DIST / "index.html", headers={"Cache-Control": "no-cache"})  # client-side routes

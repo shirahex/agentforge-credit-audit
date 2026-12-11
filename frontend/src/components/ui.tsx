@@ -58,7 +58,7 @@ export function PageHeader({ title, eyebrow, sub, actions }: { title: string; ey
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && <p className="mb-1.5 text-[12.5px] font-medium text-muted">{eyebrow}</p>}
-        <h1 className="display text-[34px] sm:text-[38px]">{title}</h1>
+        <h1 className="display text-[34px] sm:text-[40px]">{title}</h1>
         {sub && <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-muted">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -68,13 +68,13 @@ export function PageHeader({ title, eyebrow, sub, actions }: { title: string; ey
 
 type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'dark'
 const BUTTON: Record<ButtonKind, string> = {
-  primary: 'bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-accent-ink',
+  primary: 'bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_6px_16px_-8px_var(--color-accent)] hover:bg-accent-ink',
   secondary: 'bg-surface text-ink ring-1 ring-inset ring-hairline shadow-card hover:bg-raised',
   ghost: 'text-soft hover:bg-hairline/60 hover:text-ink',
   dark: 'bg-ink text-canvas hover:opacity-90',
 }
 export const buttonClass = (kind: ButtonKind = 'secondary', size: 'sm' | 'md' = 'md') =>
-  `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control font-medium transition disabled:pointer-events-none disabled:opacity-45 ${
+  `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control font-medium transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 ${
     size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-9 px-4 text-[14px]'
   } ${BUTTON[kind]}`
 
@@ -113,7 +113,7 @@ export function Kpi({ label, value, hint, tone, icon: Icon }: { label: string; v
           </span>
         )}
       </p>
-      <p className={`num mt-1 text-[28px] font-semibold leading-none tracking-tight ${color}`}>
+      <p className={`num mt-1.5 text-[30px] font-[720] leading-none tracking-[-0.04em] ${color}`}>
         {value ?? <span className="skeleton inline-block h-7 w-16 align-middle" />}
       </p>
       {hint && <p className="mt-2 text-[12.5px] text-muted">{hint}</p>}
@@ -124,6 +124,17 @@ export function Kpi({ label, value, hint, tone, icon: Icon }: { label: string; v
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (t: T) => void }) {
   const row = useRef<HTMLDivElement>(null)
   const [edge, setEdge] = useState<'' | 'left' | 'right' | 'both'>('')
+  const [ink, setInk] = useState({ x: 0, w: 0 })
+  useEffect(() => {
+    const place = () => {
+      const tab = row.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+      if (tab) setInk({ x: tab.offsetLeft, w: tab.offsetWidth })
+    }
+    place()
+    window.addEventListener('resize', place)
+    document.fonts?.ready.then(place)
+    return () => window.removeEventListener('resize', place)
+  }, [value, tabs])
   useEffect(() => {
     const el = row.current
     if (!el) return
@@ -161,7 +172,12 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
 
   return (
     <div className="relative border-b border-hairline">
-      <div ref={row} role="tablist" className={`no-scrollbar flex gap-1 overflow-x-auto ${edge ? `scroll-fade-${edge}` : ''}`}>
+      <div ref={row} role="tablist" className={`no-scrollbar relative flex gap-1 overflow-x-auto ${edge ? `scroll-fade-${edge}` : ''}`}>
+        <span
+          aria-hidden="true"
+          className="tab-ink pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-accent"
+          style={{ width: ink.w, transform: `translateX(${ink.x}px)` }}
+        />
         {tabs.map((t, i) => (
           <button
             key={t.id}
@@ -171,13 +187,19 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
             tabIndex={value === t.id ? 0 : -1}
             onClick={() => onChange(t.id)}
             onKeyDown={(e) => move(e, i)}
-            className={`relative -mb-px flex h-10 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-[14px] transition-colors ${
-              value === t.id ? 'border-ink font-medium text-ink' : 'border-transparent text-muted hover:text-ink'
+            className={`relative flex h-11 shrink-0 items-center gap-2 whitespace-nowrap px-3 text-[14.5px] transition-colors ${
+              value === t.id ? 'font-semibold text-ink' : 'text-muted hover:text-ink'
             }`}
           >
             {t.label}
             {t.count !== undefined && (
-              <span className="num rounded-full bg-canvas px-1.5 text-[11px] text-muted ring-1 ring-inset ring-hairline">{t.count}</span>
+              <span
+                className={`num rounded-full px-1.5 text-[11px] font-semibold transition-colors ${
+                  value === t.id ? 'bg-accent text-white' : 'bg-canvas text-muted ring-1 ring-inset ring-hairline'
+                }`}
+              >
+                {t.count}
+              </span>
             )}
           </button>
         ))}

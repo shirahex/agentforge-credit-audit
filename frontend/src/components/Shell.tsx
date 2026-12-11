@@ -47,15 +47,17 @@ function SideLink({ item }: { item: NavItem }) {
       to={item.to}
       end={item.end}
       className={({ isActive }) =>
-        `group flex h-9 items-center gap-3 rounded-control px-2.5 text-[14px] transition-colors ${
-          isActive ? 'bg-surface font-medium text-ink shadow-card ring-1 ring-hairline' : 'text-soft hover:bg-hairline/50 hover:text-ink'
+        `group relative flex h-10 items-center gap-3 rounded-control px-3 text-[14.5px] transition-colors ${
+          isActive
+            ? 'bg-white/[0.09] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-6 before:w-[3px] before:rounded-r-full before:bg-[#8b76ff]'
+            : 'text-white/60 hover:bg-white/[0.05] hover:text-white'
         }`
       }
     >
-      <Icon size={16} strokeWidth={1.8} className="shrink-0 opacity-80" />
+      <Icon size={17} strokeWidth={1.8} className="shrink-0 opacity-90" />
       <span className="flex-1">{item.label}</span>
       {item.badge ? (
-        <span className="num rounded-full bg-caution px-1.5 text-[11px] font-semibold leading-[18px] text-white" aria-label={`${item.badge} waiting`}>
+        <span className="num rounded-full bg-[#f0a83a] px-1.5 text-[11px] font-bold leading-[18px] text-[#16122a]" aria-label={`${item.badge} waiting`}>
           {item.badge}
         </span>
       ) : null}
@@ -297,6 +299,27 @@ function ApiDown() {
   )
 }
 
+/** Faint engraved waves at the foot of the sidebar, the brand's security-paper motif. */
+function SpineLines() {
+  return (
+    <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-64 w-full" viewBox="0 0 256 256" preserveAspectRatio="none">
+      {Array.from({ length: 14 }, (_, i) => {
+        const y = 120 + i * 9
+        return (
+          <path
+            key={i}
+            d={`M0 ${y} C 64 ${y - 26 + i}, 96 ${y + 24 - i}, 160 ${y} S 232 ${y - 18}, 256 ${y - 4}`}
+            fill="none"
+            stroke="#8b76ff"
+            strokeOpacity={0.05 + i * 0.006}
+            strokeWidth="1"
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
 function Console() {
   const [theme, toggleTheme] = useTheme()
   const { health, down } = useHealth()
@@ -371,28 +394,29 @@ function Console() {
   const section = location.pathname.split('/').slice(0, 3).join('/')
 
   const sidebar = (
-    <div className="flex h-full flex-col gap-6 px-3 py-4">
-      <div className="flex items-center justify-between px-2.5 pt-1">
+    <div className="relative flex h-full flex-col gap-6 overflow-hidden px-3 py-5">
+      <SpineLines />
+      <div className="relative flex items-center justify-between px-2 pt-1">
         <Link to="/" aria-label="AgentForge, product page">
-          <Brand sub="Credit audit console" />
+          <Brand inverted sub="Credit audit console" />
         </Link>
         {menu && (
-          <button onClick={() => setMenu(false)} className={`${buttonClass('ghost', 'sm')} lg:hidden`} aria-label="Close the menu">
+          <button onClick={() => setMenu(false)} className="flex h-8 w-8 items-center justify-center rounded-control text-white/70 hover:bg-white/10 lg:hidden" aria-label="Close the menu">
             <X size={16} />
           </button>
         )}
       </div>
-      <Link to="/app/new" className={`${buttonClass('primary')} mx-0.5`}>
+      <Link to="/app/new" className={`${buttonClass('primary')} relative mx-0.5 h-10`}>
         <FilePlus2 size={15} strokeWidth={2} /> New audit
       </Link>
-      <nav className="space-y-0.5" aria-label="Console">
+      <nav className="relative space-y-1" aria-label="Console">
         {nav.map((n) => (
           <SideLink key={n.to} item={n} />
         ))}
       </nav>
-      <div className="mt-auto space-y-3 px-1">
-        <div className="rounded-control border border-hairline bg-surface/60 px-3 py-2.5 text-[12.5px] leading-relaxed text-muted">
-          <p className="flex items-center gap-2 font-medium text-soft">
+      <div className="relative mt-auto space-y-3 px-1">
+        <div className="rounded-control border border-white/10 bg-white/[0.04] px-3 py-2.5 text-[12.5px] leading-relaxed text-white/55">
+          <p className="flex items-center gap-2 font-medium text-white/85">
             <span className={`h-1.5 w-1.5 rounded-full ${down ? 'animate-pulse bg-caution' : health ? 'bg-positive' : 'bg-faint'}`} />
             {down ? 'Reconnecting' : health ? 'All systems running' : 'Connecting'}
           </p>
@@ -404,11 +428,11 @@ function Console() {
             </p>
           )}
         </div>
-        <div className="flex items-center justify-between px-1 text-[12px] text-faint">
-          <button onClick={() => setHelp(true)} className="flex items-center gap-1.5 hover:text-ink">
+        <div className="flex items-center justify-between px-1 text-[12px] text-white/45">
+          <button onClick={() => setHelp(true)} className="flex items-center gap-1.5 hover:text-white">
             <Keyboard size={13} /> Shortcuts
           </button>
-          <Link to="/" className="flex items-center gap-1 hover:text-ink">
+          <Link to="/" className="flex items-center gap-1 hover:text-white">
             Product page <ArrowUpRight size={12} />
           </Link>
         </div>
@@ -417,11 +441,11 @@ function Console() {
   )
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
       <a href="#main" className="sr-only z-[70] rounded-control bg-ink px-3 py-2 text-canvas focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Skip to content
       </a>
-      <aside className="sticky top-0 hidden h-screen border-r border-hairline lg:block">{sidebar}</aside>
+      <aside className="sticky top-0 hidden h-screen bg-spine lg:block">{sidebar}</aside>
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
           <div className="fade-in absolute inset-0 bg-night/40" />
@@ -430,7 +454,7 @@ function Console() {
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="slide-in absolute inset-y-0 left-0 w-[272px] border-r border-hairline bg-canvas"
+            className="slide-in absolute inset-y-0 left-0 w-[272px] bg-spine"
             onClick={(e) => e.stopPropagation()}
           >
             {sidebar}

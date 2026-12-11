@@ -1,62 +1,64 @@
-@import '@fontsource-variable/ibm-plex-sans';
-@import '@fontsource/instrument-serif/400.css';
-@import '@fontsource/instrument-serif/400-italic.css';
-@import '@fontsource/ibm-plex-mono/400.css';
-@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+@import '@fontsource/fragment-mono/latin-400.css';
 @import 'tailwindcss';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* Design tokens. Every colour is declared once, as a CSS variable, so the
-   console can switch to dark mode by swapping the variables only.
-   Green, red and amber only ever mean approved, refused and human review. */
+/* Brand tokens. AgentForge borrows from security printing (cheques, banknotes,
+   loan contracts): a cool paper, a violet-black ink and one intaglio violet.
+   Green, red and amber are never brand colours: they only mean approved,
+   refused and human review. */
 :root,
 [data-theme='light'] {
-  --paper: #f2f3ef;
+  --paper: #f3f3f6;
   --surface: #ffffff;
-  --raised: #fafbf8;
-  --ink: #0e1626;
-  --soft: #2e3746;
-  --muted: #637081;
-  --faint: #9aa3ae;
-  --hairline: #e1e4de;
-  --accent: #2b4eff;
-  --accent-ink: #1e3bd6;
-  --accent-wash: #e9edff;
-  --positive: #0f7b57;
+  --raised: #f8f8fb;
+  --ink: #17142a;
+  --soft: #393549;
+  --muted: #676379;
+  --faint: #a19eb1;
+  --hairline: #e3e2ea;
+  --accent: #4f2fe0;
+  --accent-ink: #3d21bf;
+  --accent-wash: #eeebfe;
+  --tint: #cfc6fb;
+  --positive: #0e7c56;
   --negative: #cf3a2e;
-  --caution: #b9730b;
-  --night: #0a0f1c;
-  --shadow: 0 1px 0 rgb(14 22 38 / 0.04), 0 1px 2px rgb(14 22 38 / 0.06);
-  --shadow-lift: 0 1px 0 rgb(14 22 38 / 0.04), 0 12px 32px -12px rgb(14 22 38 / 0.18);
+  --caution: #b46f08;
+  --night: #130f24;
+  --spine: #16122a;
+  --shadow: 0 1px 0 rgb(23 20 42 / 0.03), 0 1px 2px rgb(23 20 42 / 0.06);
+  --shadow-lift: 0 1px 0 rgb(23 20 42 / 0.04), 0 18px 40px -18px rgb(23 20 42 / 0.28);
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --paper: #0b101b;
-  --surface: #121a29;
-  --raised: #172031;
-  --ink: #e9edf5;
-  --soft: #c3cad6;
-  --muted: #8b95a6;
-  --faint: #5d6778;
-  --hairline: #232d40;
-  --accent: #6f8bff;
-  --accent-ink: #9db0ff;
-  --accent-wash: #1a2448;
-  --positive: #3cc28f;
+  --paper: #0f0c1c;
+  --surface: #17132a;
+  --raised: #1d1833;
+  --ink: #eceaf5;
+  --soft: #c9c5d9;
+  --muted: #938ea8;
+  --faint: #635e79;
+  --hairline: #2a2541;
+  --accent: #8b76ff;
+  --accent-ink: #b5a8ff;
+  --accent-wash: #241d4a;
+  --tint: #3a2f7c;
+  --positive: #38c08c;
   --negative: #ff6b5e;
   --caution: #f0a83a;
+  --spine: #0b0916;
   --shadow: 0 1px 0 rgb(0 0 0 / 0.3);
-  --shadow-lift: 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 18px 44px -18px rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 
 @theme {
-  --font-sans: 'IBM Plex Sans Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'IBM Plex Sans Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --font-sans: 'Schibsted Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Schibsted Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Schibsted Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Fragment Mono', ui-monospace, 'Cascadia Mono', monospace;
   --color-canvas: var(--paper);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
@@ -68,14 +70,17 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-wash: var(--accent-wash);
+  --color-tint: var(--tint);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-caution: var(--caution);
   --color-night: var(--night);
-  --radius-panel: 14px;
-  --radius-control: 9px;
+  --color-spine: var(--spine);
+  --radius-panel: 16px;
+  --radius-control: 10px;
   --shadow-card: var(--shadow);
   --shadow-lift: var(--shadow-lift);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
@@ -86,7 +91,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -97,7 +102,7 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  letter-spacing: -0.018em;
+  letter-spacing: -0.022em;
 }
 
 @layer base {
@@ -113,7 +118,8 @@ h3 {
 }
 
 .num {
-  font-variant-numeric: tabular-nums;
+  /* Schibsted's tabular set also widens the comma and the point, so figures stay proportional. */
+  font-variant-numeric: lining-nums proportional-nums;
 }
 
 .card {
@@ -282,15 +288,15 @@ tr[data-active='true'] {
   }
 }
 
-/* Brand display type: the serif is kept for page titles and big statements. */
+/* Brand display type: the grotesk, heavy and tight, for titles and big statements. */
 .display {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  letter-spacing: -0.012em;
+  font-family: var(--font-display);
+  font-weight: 760;
+  letter-spacing: -0.035em;
   line-height: 1.02;
 }
 .display em {
-  font-style: italic;
+  font-style: normal;
 }
 
 /* A row of tabs that scrolls fades out on the side that has more. */
@@ -313,11 +319,12 @@ tr[data-active='true'] {
 /* Page change inside the console: a short fade, no movement. */
 @keyframes page-in {
   from {
-    opacity: 0.4;
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 .page-in {
-  animation: page-in 0.18s ease-out both;
+  animation: page-in 0.38s var(--ease-out-quint) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .page-in {
@@ -343,5 +350,66 @@ tr[data-active='true'] {
 @media (prefers-reduced-motion: reduce) {
   .marquee {
     animation: none;
+  }
+}
+
+/* Guilloche: the fine engraved lines of cheques and banknotes, drawn once on arrival. */
+.guilloche path {
+  stroke-dasharray: var(--len, 2400);
+  stroke-dashoffset: var(--len, 2400);
+  animation: engrave 2.6s var(--ease-out-quint) forwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes engrave {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guilloche path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Security-paper ground: a very fine diagonal line screen. */
+.paper-screen {
+  background-image: repeating-linear-gradient(135deg, rgb(79 47 224 / 0.045) 0 1px, transparent 1px 7px);
+}
+[data-theme='dark'] .paper-screen {
+  background-image: repeating-linear-gradient(135deg, rgb(139 118 255 / 0.06) 0 1px, transparent 1px 7px);
+}
+
+/* Perforated edge of a document. */
+.perforated {
+  background-image: radial-gradient(circle at 7px 50%, var(--paper) 3.5px, transparent 4px);
+  background-size: 14px 100%;
+  height: 8px;
+}
+
+/* Tabs: an indicator that slides to the selected tab. */
+.tab-ink {
+  transition:
+    transform 0.32s var(--ease-out-quint),
+    width 0.32s var(--ease-out-quint);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-ink {
+    transition: none;
+  }
+}
+
+.serial {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  letter-spacing: 0;
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }
