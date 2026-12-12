@@ -1,32 +1,84 @@
-# AgentForge Credit Audit
+<p align="center">
+  <img src="frontend/public/brand/agentforge-icon.svg" width="88" alt="AgentForge logo">
+</p>
 
-Multi-agent system that audits a credit scoring decision. Five agents score
-a loan file, explain the score with exact SHAP values, search for verified
-counterfactuals (the smallest realistic changes that turn a refusal into an
-approval), test the decision for fairness and close the file or hand it to
-a human reviewer.
+<h1 align="center">AgentForge</h1>
 
-Project for the Agentic AI module (topic 42), Master IA, Faculté des
-Sciences Ben M'Sik, Université Hassan II de Casablanca.
+<p align="center"><b>Every refused loan leaves with a reason and a way back.</b></p>
 
-Team AgentForge: Marouane Daouki, Imane Alouani.
+<p align="center">
+Multi-agent audit of credit decisions with verified counterfactual explanations.<br>
+Agentic AI module, topic 42, Master of Excellence in Artificial Intelligence,<br>
+Faculté des Sciences Ben M'Sik, Université Hassan II de Casablanca.
+</p>
 
-![Audit in progress, first attempt rejected by the auditor](docs/screenshots/02-audit-loop.png)
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11+-17142A">
+  <img alt="LangGraph" src="https://img.shields.io/badge/LangGraph-agents-4F2FE0">
+  <img alt="React" src="https://img.shields.io/badge/React-19-17142A">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-104%20passing-0E7C56">
+  <img alt="Model" src="https://img.shields.io/badge/test%20AUC-0.806-4F2FE0">
+</p>
+
+![AgentForge product page: a real audit of applicant GC-0217 replayed, from 57% to 22% risk](docs/screenshots/01-product-page.jpg)
+
+Five agents work on one loan file. They score it with a calibrated model,
+explain the score with exact SHAP values, search for the smallest realistic
+change that turns a refusal into an approval, audit every proposal for
+realism and fairness, and either close the file with a letter or hand it to
+a person. On 200 files the model never saw, **78% of refusals leave with a
+verified way to approval** and **all 22 decisions that depend on sex or
+nationality reach a human reviewer**.
+
+Team AgentForge: Marouane Daouki, Imane Alouani. Supervised by Pr. Yman CHEMLAL.
 
 ## Interface
 
-- `/` product page: the problem, the five agents (scroll story), the evaluation figures, fairness and documents.
-- `/app` console: dashboard, audits, review inbox, new audit with a live model score, case workspace
-  (live agent activity, ways to approval, what-if simulator, fairness, letter and PDF report), model and fairness.
-- Light and dark mode, `Ctrl K` to jump to any applicant.
+One application, served by the API, in two parts that share the same identity.
+
+**Product page (`/`)**: a real audit replayed step by step (GC-0217 goes from
+57% to 22% through two rejected attempts and one verified path), the letter an
+applicant gets today next to the one AgentForge writes, the five agents and the
+rejection loop, a tour of the console, the evaluation figures, fairness, and a
+table linking GDPR article 22, the EU AI Act and Regulation B to the features
+that answer them.
+
+**Console (`/app`)**:
+
+- **Dashboard**: audits run, refusals with a verified path, share sent to a person, median audit time, risk map, review inbox.
+- **New audit**: six real test files, one per route an audit can take; the model score updates while typing, every changed field shows its effect and can be reset; fields are validated, and the demo quota is shown before running all six.
+- **Case page**: verdict first (risk, threshold, closing summary, stamp), live agent activity streamed over SSE, SHAP waterfall, ways to approval with a what-if simulator, the applicant file with the changes of the chosen path, fairness tests, a Gantt view of every agent step, the letter and the PDF report. The open tab and path live in the URL.
+- **Audits**: sortable list with a preview panel and keyboard navigation (`J` / `K`, `Enter`, `Space`).
+- **Review inbox**: escalated files, oldest first; a decision needs a reviewer name and a reason, is confirmed, then resumes the graph and reissues the documents.
+- **Model and fairness**: model card, curves, decision policy and group metrics with confidence intervals.
+- Light and dark mode, phone layout, `Ctrl K` search, guided first visit, completion notifications.
+
+| | |
+|---|---|
+| ![Case page, verdict first](docs/screenshots/03-case-verdict.png) | ![Ways to approval and simulator](docs/screenshots/04-ways-to-approval.png) |
+| ![Human review of an escalated file](docs/screenshots/06-human-review.png) | ![Audits list with the preview panel](docs/screenshots/07-audits-preview.png) |
+
+**Identity.** The look borrows from security printing (cheques, banknotes): a
+cool paper ground, a violet-black ink, one intaglio violet (`#4F2FE0`) and
+guilloche line work. The mark is an A whose crossbar is the dashed refusal
+threshold; its right leg drops under the line and comes back up. Green, red and
+amber only ever mean approved, refused and human review. Type: Schibsted
+Grotesk, with Fragment Mono for file numbers. Logo files are in
+[`frontend/public/brand/`](frontend/public/brand/).
+
+**Performance.** Every page is its own chunk loaded on demand (the product page
+does not download the console), libraries sit in a separate long-cached chunk,
+and the API serves the interface gzip-compressed with one-year caching for
+hashed files. The product page transfers about 100 KB of JavaScript and 13 KB
+of CSS, compressed.
 
 ## Hosting (free)
 
 The `Dockerfile` builds the interface and serves it from the API, so the app is one web service.
 On Render: New > Blueprint, choose this repository (`render.yaml`, free plan, no card), then paste
 the Groq key as `LLM_API_KEY` in the service settings. `DEMO_AUDITS_PER_HOUR` limits how many audits
-one visitor can start, to protect the free model quota. Stored audits are lost when the free
-instance restarts.
+one visitor can start, to protect the free model quota (the console shows what is left through
+`/api/quota`). Stored audits are lost when the free instance restarts.
 
 ## What it does
 
@@ -107,6 +159,13 @@ matches the scoring model on 8 files of 12, and none of its 24 proposals
 respects the recourse rules. Reading and limits:
 [`docs/result-analysis.md`](docs/result-analysis.md).
 
+Real runs with `openai/gpt-oss-120b` on Groq (13 audits, 82 agent steps): 78
+steps written by the model, 14 answers rejected by the guards (12 by an
+agent's own check, 2 for a number no tool had produced) and 4 fallbacks to
+rules, all on the explanation of the same file. The audit of GC-0217 took 8.3
+seconds, three generator attempts, two auditor rejections and 8 of 9 steps
+written by the model.
+
 Details and figures: [`ml/reports/MODEL_CARD.md`](ml/reports/MODEL_CARD.md).
 
 ## Run it
@@ -176,7 +235,7 @@ python ml/report.py            # figures, model card, audit statistics
 | `backend/app/tools/scoring.py`, `counterfactuals.py`, `analysis.py` | Model, SHAP, counterfactual search, file analysis | Marouane |
 | `backend/app/agents/` (first three), `agents/base.py`, `llm/` | Agents, guards, LLM client | Marouane |
 | `ml/` | Data, training, reports, notebook | Marouane |
-| `frontend/` | React, TypeScript and Tailwind interface | Marouane |
+| `frontend/` | React, TypeScript and Tailwind interface, product page, brand | Marouane |
 | `backend/app/tools/fairness.py`, `report.py` | Fairlearn metrics, plausibility, PDF report | Imane |
 | `backend/app/agents/` (last two), `domain/fr.py` | Vérificateur-Équité, Arbitre et Rédacteur, French wording of the letter | Imane |
 | `backend/app/graph/` | Graph, step records, JSONL trace, durable runner | Imane |
@@ -196,5 +255,6 @@ python ml/report.py            # figures, model card, audit statistics
 - `docs/result-analysis.md`: reading of the tables, figures and limits
 - `ml/reports/MODEL_CARD.md`: model, policy and audit results
 - `ml/notebooks/01_eda.ipynb`: exploratory analysis
-- `docs/screenshots/`: interface screens
+- `docs/screenshots/`: interface screens (product page, console, dark and phone layouts)
+- `frontend/public/brand/`: logo mark and app icon (SVG and PNG)
 - `CONTRIBUTING.md`: branch, commit and review rules
